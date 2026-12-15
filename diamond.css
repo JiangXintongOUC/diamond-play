@@ -1,0 +1,177 @@
+/* Shared clubhouse palette for the three training modes. */
+:root, body.match-page {
+  color-scheme: dark;
+  --accent: #ffda89;
+  --muted: #bed0c7;
+  --line: #354d43;
+  color: #f2f7f2;
+  background: #081913;
+}
+body, body.match-page {
+  min-height: 100dvh;
+  margin: 0;
+  background: radial-gradient(ellipse at 20% 0, #194033, #071712 76%);
+}
+body .brand strong { font: italic 950 1.45rem Arial,sans-serif; letter-spacing: .04em; }
+body .brand span { font: 500 .78rem system-ui; margin-top: 2px; }
+.brand-badge { box-shadow: 0 0 0 1px #edca87; }
+body.match-page .section-header { background: transparent; }
+body .mode-nav a, body.match-page .mode-nav a {
+  border: 1px solid var(--line);
+  background: #10251e;
+  color: #d4e3db;
+  border-radius: 10px;
+}
+body .mode-nav a[aria-current], body.match-page .mode-nav a[aria-current],
+body .choice:has(input:checked), body.match-page .match-choice:has(input:checked),
+.quiz-page .quiz-question #options button[aria-pressed=true] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: linear-gradient(105deg,#504326,#263329);
+}
+body .panel, body.match-page .panel, .match-page .side, .match-page .match-scoreboard,
+.match-page #result-actions:not([hidden]), #play-review, #pitch-review, #match-details {
+  background: #10221d;
+  color: #f2f7f2;
+}
+body .panel, body.match-page .panel, .match-page .match-scoreboard { border-radius: 16px; }
+body button, body select, .match-page button, .match-page select, .match-page .match-choice,
+.match-page .field-toolbar button, .match-page .field-playback button {
+  background: #1b3029;
+  color: #eff6f0;
+  border-color: var(--line);
+  border-radius: 10px;
+}
+body .primary, body.match-page .primary {
+  color: #102619;
+  background: linear-gradient(115deg,#ffe5a4,#efb858);
+  border-color: #edbd6a;
+  font-weight: 750;
+}
+body .match-choice, .choice, .mode-card { border: 1px solid var(--line); }
+body .match-choice:hover, .mode-nav a:hover, body button:not(:disabled):hover,
+.match-page button.quick-choice:hover, .match-page button.quick-choice:focus-visible {
+  background-color: #304839;
+  border-color: var(--accent);
+}
+.match-page :focus-visible { outline-color: #ffda89; }
+.match-page #decision-signal, .match-page .decision-readout p, .match-page #result,
+.match-page #history strong, .match-page #pitch-notice, .match-page .side-change {
+  color: #e3eee8;
+}
+.match-page #pitch-notice, .match-page .side-change { background: #234534; border-color: #69927a; }
+.match-page .stage, .match-page .outs, .guided-page .outs, #tag { color: var(--accent); }
+.save-status[data-error=true] { color: #ffad9f; }
+.match-page .match-left, .match-page .side { gap: 6px; }
+.match-page .match-scoreboard { overflow: hidden; border: 1px solid var(--line); }
+.match-page .field-panel { background: #10271e; }
+.match-page #field { object-position: center; background: #112b22; }
+.match-page .full-match #field { object-position: center; }
+.match-page .match-tools { margin-bottom: 4px; }
+.match-page .decision h2 { line-height: 1.25; }
+.match-page .full-match .decision-actions { padding: 0; }
+.match-page .full-match .decision-actions button { min-height: 48px; }
+.training-home main { max-width: 1120px; }
+.training-home .mode-card, .practice-presets a {
+  background: linear-gradient(120deg,#183c30,#10231e);
+  box-shadow: inset 0 1px #ffffff09;
+}
+.training-home .mode-card:hover, .practice-presets a:hover { border-color: var(--accent); }
+.training-home .mode-card h2, .practice-presets a strong { color: var(--accent); }
+.home-park { position: relative; margin-top: 18px; overflow: hidden; border-radius: 20px; }
+.home-park canvas { width: 100%; height: clamp(150px,42dvh,420px); object-fit: cover; object-position: center 53%; }
+@media (orientation: portrait) and (max-width:780px) {
+  .match-page #game.full-match:not([hidden]) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) clamp(250px,36dvh,320px);
+  }
+  .match-page .full-match .score {
+    grid-template-columns: 1fr 1fr 1.2fr 1.15fr 1fr 52px;
+    align-items:center;
+  }
+  .match-page .full-match .score > * { padding: 0; }
+  .match-page .full-match .score-team strong { font-size: 1.1rem; }
+  .match-page .full-match .score-team span { font-size: .72rem; }
+  .match-page .full-match .field-toolbar, .match-page .full-match .field-playback { flex-wrap: nowrap; }
+  .match-page .full-match .match-left { gap: 2px; }
+  .match-page .full-match .decision { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto minmax(0,1fr); gap: 4px; }
+  .match-page .full-match .decision h2 { grid-area: 1/1; align-self: center; }
+  .match-page .full-match .match-tools { grid-area: 1/2; margin: 0; }
+  .match-page .full-match .match-tools button { flex: auto; min-height: 36px; padding: 4px 6px; }
+  .match-page .full-match .decision :is(.stage,#decision-signal) { display: none; }
+  .match-page .full-match .decision .situation-readout { grid-area: 2/1/3/-1; margin: 0; }
+  .match-page .full-match .situation-readout p { -webkit-line-clamp: 2; font-size: .86rem; line-height: 1.3; }
+  .match-page .full-match #decision-form { grid-area: 3/1/4/-1; gap: 4px; }
+  .match-page .full-match #choices { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .match-page .full-match #result-actions { grid-area: 3/1/4/-1; }
+  .match-page .full-match #outcome { grid-area: 2/1/3/-1; }
+  .match-page .full-match .decision:has(#outcome:not([hidden])) { grid-template-rows: auto minmax(0,1fr) auto; }
+  .match-page .full-match .decision-actions button { min-height: 40px; }
+  .match-page .full-match .match-choice { min-height: 40px; padding: 4px; }
+  .match-page .full-match .field-toolbar button, .match-page .full-match .field-playback button { min-height: 34px; }
+  .home-park { margin-top: 8px; }
+  .home-park canvas { height: min(31dvh,280px); }
+}
+@media (max-height:560px) { .home-park canvas { height: 26dvh; } }
+@media (max-height:690px) and (orientation:portrait) {
+  .match-page .full-match .situation-readout p { -webkit-line-clamp: 1; }
+  .match-page .full-match .decision h2 { font-size: .93rem; }
+  .match-page .full-match #choices-page { font-size: .73rem; }
+}
+@media (min-width:781px) and (min-height:700px) {
+  .match-page .full-match .decision { padding: clamp(16px,2vw,30px); gap: 12px; }
+  .match-page .full-match .match-choice { min-height: 54px; padding: 10px; align-items:center; }
+  .match-page .full-match #choices { gap: 9px; }
+  .match-page .setup { margin-inline: auto; }
+  .match-intro { max-width: 840px; margin-inline: auto; }
+}
+
+.park-window {
+  position: relative;
+  container-type: size;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #112b22;
+}
+body #game .park-window canvas#field, body .park-window canvas#field {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(150cqw,216cqh);
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+@media (orientation: portrait) and (max-width: 780px) {
+  .match-page #game.full-match .score {
+    grid-template-columns: .8fr .8fr 1.4fr 1fr 64px;
+    grid-template-rows: 1fr 1fr;
+  }
+  .match-page #game.full-match .score-team { grid-row: 1 / 3; }
+  .match-page #game.full-match #inning { grid-area: 1/3/2/5; }
+  .match-page #game.full-match #pitch-count { grid-area: 2/3; }
+  .match-page #game.full-match .score .outs { grid-area: 2/4; }
+  .match-page #game.full-match .score .base-map { grid-area: 1/5/3/6; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .match-page #game.full-match .score { grid-template-columns: 1fr 1fr 1.4fr 1.3fr 1fr 54px; }
+  .match-page #game.full-match .score > * { font-size: .72rem; padding: 1px; }
+  .match-page #game.full-match .score-team { flex-direction:column; align-items:center; gap:0; }
+  .match-page #game.full-match .score-team span { font-size:.7rem; }
+  .match-page #game.full-match .score-team strong { font-size:1rem; }
+  .match-page #game.full-match .out-lights { display:none; }
+  .match-page #game.full-match .field-toolbar, .match-page #game.full-match .field-playback { padding: 2px 6px; font-size:.8rem; }
+  .match-page #game.full-match .field-toolbar button, .match-page #game.full-match .field-playback button { min-height:32px; padding:3px 6px; font-size:.8rem; }
+}
+@media (max-height:700px) and (orientation:portrait) {
+  .training-home .home-park canvas { height: 26dvh; }
+  .training-home .home-training-title { margin: 8px 0; font-size:1rem; }
+  .training-home .mode-card { padding: 7px 10px; }
+  .training-home .mode-card p { margin-top:2px; font-size:.87rem; line-height:1.35; }
+  .training-home .mode-card h2 { font-size:1.04rem; }
+  .training-home main { padding-bottom: 4px; }
+}

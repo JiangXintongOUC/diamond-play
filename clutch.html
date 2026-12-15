@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="diamond-badge.png"><title>DIAMOND · 决胜双杀</title>
+<link rel="stylesheet" href="clutch.css">
+<body>
+<header><a href="home.html" aria-label="返回 DIAMOND 首页"><strong><img src="diamond-badge.png" alt="" width="48" height="48"> DIAMOND</strong></a><span>决胜双杀</span><button id="sound">音效关</button></header>
+<main>
+<section>
+<div class="score"><b>海湾 <em>2</em></b><div>▲ 九局上 <span id="outs"></span></div><b><em>3</em> 山城</b></div>
+<div class="park">
+<canvas width="1440" height="1000" aria-label="棒球场，点二垒预选双杀，点一垒预选直传"></canvas>
+<div class="hud"><span id="phase"></span><span id="bases"></span></div>
+</div>
+<footer><button id="replay">重看</button><input type="range" id="seek" min="0" step=".001" value="0" max="1" aria-label="回放进度"><button id="rate">1×</button></footer>
+</section>
+<aside>
+<div class="meta"><span>SS　你是游击手</span><span id="level"></span></div>
+<h1 id="title"></h1>
+<p id="story"></p>
+<div id="choices"></div>
+<div id="report" aria-live="polite"></div>
+<div class="actions"><button id="retry">换个战术</button><button id="go"></button></div>
+</aside>
+</main>
+<script src="match-field.js"></script>
+<script src="turn-two.js"></script>
+<script src="stadium.js"></script>
+<script src="clutch.js"></script>
+</body></html>
