@@ -18,6 +18,7 @@ const DiamondMatchSave = (() => {
     return Boolean(isHalf(state) && isTeam(state.team) && roles.includes(state.role) &&
       between(state.round, 1) && between(state.sequence, 0) && between(state.outs, 0, 3) &&
       between(state.bases, 0, 7) && between(state.home, 0) && between(state.away, 0) &&
+      (state.pitcherHands === undefined || ['home', 'away'].every(team => ['L', 'R'].includes(state.pitcherHands?.[team]))) &&
       between(state.eventSeed, 0, 0xffffffff) && typeof state.complete === 'boolean' &&
       between(state.battingOrder?.home, 1, 9) && between(state.battingOrder?.away, 1, 9) &&
       (state.count === null || (between(state.count?.balls, 0, 3) && between(state.count?.strikes, 0, 2))) &&

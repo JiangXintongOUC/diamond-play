@@ -4,7 +4,10 @@
   const get = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const practicing = params.get('mode') === 'practice';
+  const rundownPractice = practicing && params.get('quick') === 'rundown';
+  const leftPractice = params.get('hand') === 'L';
   const quickPlays = new Map([
+    ['rundown', { title: '一垒离垒与夹杀', opening: 'first-base', role: 'R1', event: 'pickoff' }],
     ['double-play', { title: '要不要争取双杀？', opening: 'first-base', role: 'SS', event: 'groundLeft' }],
     ['loaded-double', { title: '满垒时要不要转传一垒？', opening: 'loaded', role: 'C', event: 'loadedDouble' }],
     ['paired-steal', { title: '双盗垒时捕手传哪里？', opening: 'first-third', role: 'C', event: 'pairedSteal' }],
@@ -68,12 +71,16 @@
   const canPracticeRunning = (bases, role) => bases === 6 && ['R2', 'R3'].includes(role);
   const selectedMatch = () => {
     const role = get('role').value;
+    if (rundownPractice) return { ...match.start('R1', 'away', 'first'), bases: 1, outs: 1,
+      running: { base: 1, phase: 'lead' }, scheduledEvent: 'pickoff',
+      pitcherHands: { home: leftPractice ? 'L' : 'R', away: 'R' } };
     if (!practicing) return { ...match.startMatch(role, get('team').value), tempo: get('tempo').value };
     const bases = practiceBases();
     const drillRole = canPracticeRunning(bases, role) ? 'rf' : role.toLowerCase();
     const opening = bases !== undefined ? drillRole + '-' + get('drill-outs').value + '-' + bases + '-' +
       get('drill-balls').value + get('drill-strikes').value : get('opening').value;
     const state = match.start(role, get('team').value, opening, get('drill-event').value);
+    if (['pickoff', 'steal'].includes(state.fieldingEvent)) state.pitcherHands = { home: 'R', away: 'R' };
     return params.get('quick') === 'double-play' ? { ...state, groundVariant: params.get('ball') === 'slow' ? 'slow' : 'clean' } : state;
   };
 
@@ -105,6 +112,12 @@
     get('drill-outs').value = '1';
     get('change-situation').hidden = true;
     get('custom-practice').hidden = false;
+    if (rundownPractice) {
+      const variant = get('ground-variant');
+      variant.href = 'match.html?mode=practice&quick=rundown&hand=' + (leftPractice ? 'R' : 'L');
+      variant.textContent = leftPractice ? '换右投' : '换左投';
+      variant.hidden = false;
+    }
     if (params.get('quick') === 'double-play') {
       const variant = get('ground-variant');
       const slow = params.get('ball') === 'slow';
@@ -230,14 +243,14 @@
       return routePoint([basePoints[base], basePoints[base + 1]], .16);
     if (state.running?.base !== base) return point;
     const next = basePoints[(base + 1) % 4];
-    return routePoint([point, next], state.running.phase === 'rundown' && !state.running.fixedLead ? .48 : .23);
+    return routePoint([basePoints[base], next], match.runningProfile(state, base).lead / 27.43);
   }
 
   function runnerLine(state, base, goal) {
     const start = base === 'B' ? runnerPoints[0] : runnerSpot(state, base);
     if (goal === undefined) return null;
     if (goal === 'lead' || goal === 'rundown') {
-      return [start, runnerSpot({ running: { base, phase: goal } }, base)];
+      return [start, runnerSpot({ ...state, running: { base, phase: goal } }, base)];
     }
     if (base === 'B' && goal === 2) return [start, basePoints[1], basePoints[2]];
     if (base === 1 && goal === 3) return [start, basePoints[2], basePoints[3]];
@@ -377,11 +390,13 @@
       const covering = match.receivingDefender(base);
       defense[covering] = [positions[covering], basePoints[base]];
       const lead = runnerSpot(current, base);
-      runners[base] = current.running?.fixedLead ? [lead, lead] : [runnerPoints[base], lead];
+      runners[base] = phase === 'rundown' ? [lead, lead] : [basePoints[base], lead];
       const point = phase === 'rundown' ? basePoints[base] : positions.P;
       ball = [heldBall(point), heldBall(point)];
       if (phase === 'rundown') {
         const next = (base + 1) % 4;
+        const holder = current.running.holder ?? match.receivingDefender(base);
+        defense[holder] = [point, point];
         const cover = match.receivingDefender(next);
         defense[cover] = [positions[cover], basePoints[next]];
       }
@@ -608,6 +623,19 @@
         defenseRoutes.SS = [positions.SS, cutoffPoint];
         defenseRoutes.C = [positions.C, basePoints[0]];
         drawRoute(trajectory, 'throw');
+      } else if (result.path === 'rundown' && origin.running) {
+        const base = origin.running.base;
+        const holder = origin.running.holder ?? match.receivingDefender(base);
+        const point = basePoints[base];
+        defenseRoutes[holder] = [point, point];
+        const cover = match.receivingDefender((base + 1) % 4);
+        const next = basePoints[(base + 1) % 4];
+        defenseRoutes[cover] = [next, next];
+        if (result.throwers) {
+          const end = basePoints[result.throwTarget];
+          trajectory = [point, end];
+          drawRoute(trajectory, 'throw');
+        }
       } else if (result.throwers) {
         const target = result.path === 'pickoff' ? result.target : result.throwTarget;
         trajectory = result.throwers.map(position => positions[position]);
@@ -682,7 +710,7 @@
       const runnerProgress = route && result
         ? DiamondOutCalls.runnerProgress(result, plannedCalls, id, progress, travel, route.length - 1, legLength) : travel;
       const swinging = batter && result?.delivery?.swung && progress >= .32 && progress < .75;
-      const sliding = route && !batter && (result?.path === 'steal' || retired) && runnerProgress > .71
+      const sliding = route && !batter && (['steal', 'rundown'].includes(result?.path) || retired) && runnerProgress > .71
         ? Math.min(1, (runnerProgress - .71) / .20) : 0;
       const nextPoint = route && routePoint(route, Math.min(1, runnerProgress + .025));
       players.push({ point: route ? routePoint(route, runnerProgress) : point, id: batter ? 'B' : 'R' + id,
@@ -813,7 +841,7 @@
     const batter = ownBatting ? (match.activeRole(state) === 'B' ? '你打击' : '队友打击')
       : teamNames[attacking] + '第 ' + match.battingSlot(state) + ' 棒';
     get('batting-order').textContent = state.outs < 3 ? batter : '半局结束';
-    get('pitch-count').textContent = state.thirdStrikePending ? '第三好球未接稳 · 活球' : state.outs < 3 ? '球数 · ' + (state.count?.balls ?? 0) + ' 坏 '
+    get('pitch-count').textContent = state.thirdStrikePending ? '第三好球未接稳 · 活球' : state.outs < 3 ? (match.runningProfile(state, 1).hand === 'L' ? '左投 · ' : '右投 · ') + (state.count?.balls ?? 0) + ' 坏 '
       + (state.count?.strikes ?? 0) + ' 好' : '';
     get('base-map').setAttribute('aria-label', occupiedText(state));
     for (const icon of get('base-map').children) icon.dataset.occupied = Boolean(state.bases & Number(icon.dataset.bit));
@@ -908,7 +936,7 @@
     get('game').dataset.phase = 'decision';
     preview.doublePlay = decision.fielder === 'SS' && Boolean(decision.choices.double);
     get('turn').textContent = '第 ' + current.round + ' 回合';
-    get('title').textContent = quickPlay?.title ?? decision.title;
+    get('title').textContent = rundownPractice ? decision.title : quickPlay?.title ?? decision.title;
     const signal = get('decision-signal');
     const groundSignal = preview.doublePlay
       ? current.groundVariant === 'slow' ? '三游间慢滚 · 游击手横移，二垒手还在补位'
@@ -932,6 +960,7 @@
     const fieldset = get('choices');
     [...fieldset.querySelectorAll('label, .quick-choice')].forEach(option => option.remove());
     Object.entries(decision.choices).forEach(([value, label], index) => {
+      if (rundownPractice && value === 'auto') return;
       if (quickPlay) {
         const button = document.createElement('button');
         Object.assign(button, { className: 'quick-choice', type: 'submit', value });

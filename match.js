@@ -75,7 +75,8 @@ const DiamondMatch = (() => {
   }
 
   function startMatch(role, team, seed = Math.floor(Math.random() * 0x100000000)) {
-    return prepareMatchEvent({ ...start(role, team, 'first'), eventSeed: seed, pitchMode: true });
+    return prepareMatchEvent({ ...start(role, team, 'first'), eventSeed: seed, pitchMode: true,
+      pitcherHands: { home: seed & 1 ? 'L' : 'R', away: seed & 2 ? 'L' : 'R' } });
   }
 
   function pitchRead(state) {
@@ -164,8 +165,6 @@ const DiamondMatch = (() => {
     return 'single';
   }
 
-  const longDelivery = state => (state.round + state.outs) % 2 === 0;
-
   function decisionChoices(tactics, labels, assignments) {
     return Object.fromEntries(tactics.map(id => [id, assignments?.[id]?.label ?? labels[id]]));
   }
@@ -199,7 +198,7 @@ const DiamondMatch = (() => {
   }
 
   function defaultRunningAction(state, attacking, type) {
-    if (state.scheduledEvent === 'pickoff' && type === 'leadOff') return 'pickoff';
+    if (state.scheduledEvent === 'pickoff' && type === 'leadOff') return attacking ? 'holdLead' : 'pickoff';
     if (attacking) return 'returnBase';
     return type === 'rundown' ? 'closeGap' : 'letPitch';
   }
@@ -229,25 +228,35 @@ const DiamondMatch = (() => {
     }
     const hasAssignments = Object.keys(assignments).length > 0;
     const inRundown = type === 'rundown';
+    const profile = core.runningProfile(state, base);
+    const hand = profile.hand === 'L' ? '左投' : '右投';
+    const cue = inRundown
+      ? !core.canBreakNext(state, base) ? next + '有队友，暂时只能回垒。'
+        : state.running.fixedLead ? '离原垒近，前冲距离长。'
+          : profile.tempo > .2 ? '守备员向前逼近，转传可能偏慢。'
+            : profile.tempo < -.2 ? '接应已到位，留意快速转传。' : '观察两端的接应。'
+      : profile.facing === 0 ? '留意投手转身和二垒补位。'
+        : profile.facing > 0 ? '投手面向' + from + '，缩短离垒。' : '投手背向' + from + '，留意突然转身。';
     const description = inRundown
       ? hasAssignments ? roles[holder] + '持球。你可以选择接应或补防，让持球队友处理跑者。'
-        : '守备员在两端夹击，跑者需要在被触杀前回到垒包。'
+        : '守备员在两端夹击，跑者要抢在触杀前触垒。'
       : hasAssignments ? '投手持球。选好你的站位，准备接应传球或观察跑者起跑。'
         : canSteal(state, base)
-          ? (longDelivery(state) ? '投手投球动作偏慢。' : '投手投球动作快，捕手准备传球。') + next + '为空垒。'
+          ? (profile.tempo > .2 ? '投手动作偏慢。' : profile.tempo < -.2 ? '投手出手很快。' : '留意投手抬腿和捕手回传。') + next + '为空垒。'
           : '下一垒不可直接盗取，注意投手是否牵制。';
     const labels = {
       returnBase: inRundown ? '折返回' + from : '安全回' + from,
-      stealBase: '启动盗' + next, drawThrow: '拉大离垒，诱使投手牵制', breakNext: '冒险冲' + next,
+      stealBase: '启动盗' + next, drawThrow: '拉大离垒，诱使投手牵制', breakNext: '加速冲向' + next,
       pickoff: '投手牵制' + from, letPitch: state.pitchMode && controlsDelivery(state)
         ? '结束盯防，回到投球选择' : '投球，让捕手留意跑者',
-      closeGap: '持球逼近跑者', throwEarly: '提前传向下一垒'
+      closeGap: '持球逼近跑者', throwEarly: '提前传向' + next
     };
     if (controlsRunner && !inRundown) tactics.push('holdLead');
     labels.holdLead = '保持离垒，观察投手';
     const fallback = defaultRunningAction(state, battingTeam, type);
     return {
-      type, title: from + (inRundown ? '跑者陷入夹杀' : '跑者离垒'), base, description,
+      type, read: hand + ' · 离垒 ' + profile.lead + ' 米。' + cue,
+      title: from + (inRundown ? '跑者陷入夹杀' : '跑者离垒'), base, description,
       assignments: hasAssignments ? assignments : undefined,
       choices: decisionChoices(tactics, { ...labels, auto: '默认 · ' + labels[fallback] }, assignments)
     };
@@ -387,7 +396,7 @@ const DiamondMatch = (() => {
       } else if (attacking && /^R[123]$/.test(role) && occupied(state, Number(role[1]))) {
         const base = Number(role[1]);
         return { type: 'pitchDelivery', title: '逐球投打', base,
-          choices: { ...choices, takeLead: baseNames[base] + '跑者离垒，观察投手' } };
+          choices: { ...choices, takeLead: baseNames[base] + '试探离垒 · ' + (core.runningProfile(state, base).hand === 'L' ? '左投' : '右投') } };
       }
       return { type: 'pitchDelivery', title: attacking && controlsDelivery(state) ? '打者准备击球'
         : controlsDelivery(state) ? '投手选择投球位置' : '逐球投打', choices };
@@ -530,7 +539,7 @@ const DiamondMatch = (() => {
     });
     const receiver = assignment?.point === (target === 2 ? 'second' : 'third') ? state.role : receivingDefender(target);
     const throws = choice !== 'holdSteal' && (base === 2 || (state.count?.balls ?? 0) < 3);
-    const safe = !throws || longDelivery(state);
+    const safe = !throws || core.runningProfile(state, base).stealSafe;
     return judgePitch(state, 'ball', {
       outs: safe ? 0 : 1, bases: safe ? 1 << (target - 1) : 0, path: 'steal', runnerBase: base, target,
       throwTarget: throws ? target : undefined, ballHolder: throws ? receiver : 'C',
@@ -797,7 +806,7 @@ const DiamondMatch = (() => {
     const runner = attacks && (role === 'R' + base || role === 'coach');
     const catcher = !attacks && (role === 'C' || role === 'coach' || (kind !== 'catcherPickoff' && role === 'P'));
     if (kind === 'catcherPickoff') return { type: kind, base, title: '捕手接稳 · 一垒跑者仍离垒', choices: runner
-      ? { retreat: '立刻回一垒', stayOff: '继续离垒，观察捕手' }
+      ? { retreat: '立刻回一垒', ...(canSteal(state, base) ? { breakNext: '抢冲二垒' } : {}), stayOff: '继续离垒，观察捕手' }
       : catcher ? { snapThrow: '回传一垒牵制', keepPitchBall: '留球，盯住跑者' }
         : { auto: '观察捕手和一垒跑者' } };
     return { type: 'looseBall', base, title: (kind === 'wildPitch' ? '暴投' : '捕逸') + ' · 球滚离本垒',
@@ -821,6 +830,7 @@ const DiamondMatch = (() => {
     const { kind, base, late } = state.pitchFollowup;
     if (kind === 'bunt') return playFairBunt(state, choice);
     const pickoff = kind === 'catcherPickoff';
+    if (pickoff && choice === 'breakNext') return runPlay(state, { type: 'readPitch', base }, 'stealBase');
     const next = pickoff ? base : (base + 1) % 4;
     const move = pickoff ? !['stayOff', 'keepPitchBall'].includes(choice)
       : !['stayLoose'].includes(choice) && (choice !== 'auto' || late);
@@ -970,19 +980,19 @@ const DiamondMatch = (() => {
         return { ...result, running: { base, phase: 'rundown', holder: pickoff.holder, fixedLead: true },
           path: 'pickoff', stage: '传球', target: base, ballHolder: pickoff.holder,
           throwers: ['P', pickoff.holder], events: pickoff.events,
-          detail: '你保持离垒。投手传向' + from + '牵制，' + roles[pickoff.holder] + '接球。接下来选择折返或尝试冲下一垒。' };
+          detail: '你保持离垒。投手传向' + from + '牵制，' + roles[pickoff.holder] + '接球。' + (core.canBreakNext(state, base) ? '接下来选择折返或前冲。' : next + '已有队友，准备回垒。') };
       }
-      const pitch = judgePitch(state, 'ball');
+      const pitch = judgePitch(state, state.scheduledEvent === 'strike' ? 'strike' : 'ball');
       return { ...pitch, path: 'pitch', ...(pitch.endsAtBat ? {} : { running: { base, phase: 'readPitch' } }),
         detail: '你保持离垒，观察到投手投球，捕手接稳。' + pitch.detail +
-          (pitch.endsAtBat ? '' : '下一步选择回垒或尝试盗垒。') };
+          (pitch.endsAtBat ? '' : canSteal(state, base) ? '下一步选择回垒或尝试盗垒。' : '准备回垒。') };
     }
     if (decision.type === 'readPitch' && choice !== 'stealBase') return { ...result, stage: '跑垒',
       ballHolder: 'C', moves: { [base]: base }, detail: '捕手持球。你折返回' + from + '并安全触垒。' };
     if (decision.type === 'readPitch') {
       const target = (base + 1) % 4;
       const receiver = receivingDefender(target);
-      const safe = longDelivery(state);
+      const safe = state.pitchFollowup?.kind === 'catcherPickoff' ? state.pitchFollowup.late : core.runningProfile(state, base).stealSafe;
       return { ...result, stage: '跑垒', path: 'catcherThrow', target, ballHolder: receiver, throwers: ['C', receiver],
         events: [{ type: 'throw', from: 'C', to: receiver }, safe ? { type: 'safe', base: target }
           : { type: 'out', kind: 'tag', base: target, by: receiver }],
@@ -1005,11 +1015,13 @@ const DiamondMatch = (() => {
     }
     if (decision.type === 'rundown') {
       const holder = state.running.holder ?? receivingDefender(base);
-      const { outs, bases, destination, safe, throwTo, throwTarget, events } = core.resolveRundown(state, { base, holder }, choice);
-      return { ...result, outs, bases, events, path: 'rundown', stage: '夹杀', target: destination, throwTarget,
+      const { outs, runs, bases, destination, safe, throwTo, throwTarget, events } = core.resolveRundown(state, { base, holder }, choice);
+      return { ...result, outs, runs, bases, events, path: 'rundown', stage: '夹杀', target: destination, throwTarget,
         throwers: throwTo ? [holder, throwTo] : undefined, ballHolder: throwTo ?? holder,
         moves: { [base]: destination }, retiredRunner: safe ? null : base, rulings: [{ base: destination, safe }],
-        detail: safe ? '跑者折返回' + from + '并安全触垒。' : roles[holder] + '在跑者触垒前完成触杀。' };
+        detail: (throwTo ? roles[holder] + '传给' + roles[throwTo] + '。' : '') +
+          (destination === base ? '跑者折返回' : '跑者冲向') + baseNames[destination] +
+          (safe ? runs ? '，安全得分。' : '，安全触垒。' : '，触垒前被' + roles[throwTo ?? holder] + '触杀。') };
     }
     if (choice === 'letPitch' && !canSteal(state, base)) {
       return { ...result, path: 'pitch', pitched: true, stage: '投球', ballHolder: 'C',
@@ -1018,7 +1030,7 @@ const DiamondMatch = (() => {
     }
     const stealing = choice === 'stealBase' || (choice === 'letPitch' && canSteal(state, base));
     const destination = stealing ? base + 1 : base;
-    const safe = !stealing || longDelivery(state);
+    const safe = !stealing || core.runningProfile(state, base).stealSafe;
     const remaining = safe ? (state.bases & ~(1 << (base - 1))) | (1 << (destination - 1))
       : state.bases & ~(1 << (base - 1));
     const throwers = stealing ? ['P', 'C', receivingDefender(destination)] : undefined;
@@ -1270,7 +1282,7 @@ const DiamondMatch = (() => {
     const view = {
       role: state.role, team: state.team, contactReady: false, startingFielder: plateCompleted ? null : state.startingFielder,
       fieldingEvent: state.fieldingEvent === 'pickoff' && result.running ? 'pickoff' : null,
-      eventSeed: state.eventSeed, scheduledEvent: result.running || result.thirdStrikePending ? state.scheduledEvent : null,
+      pitcherHands: state.pitcherHands, eventSeed: state.eventSeed, scheduledEvent: result.running || result.thirdStrikePending ? state.scheduledEvent : null,
       pitchMode: state.pitchMode || state.eventSeed !== undefined, inPlay: false,
       tempo: state.tempo,
       running: transition.halfEnded ? null : result.running ?? null,
@@ -1301,7 +1313,7 @@ const DiamondMatch = (() => {
 
   const fieldingTotal = Object.keys(duties).length * 3 * 8 * 4 * 3;
   return { roles, fieldingCases, fieldingTotal, drillEvents, firstBaseEvents: core.firstBaseEvents, fieldingEventAllowed: core.fieldingEventAllowed,
-    start, startMatch, batting, battingSlot, playsContinuously, activeRole, playerStatus,
+    runningProfile: core.runningProfile, start, startMatch, batting, battingSlot, playsContinuously, activeRole, playerStatus,
     receivingDefender, getDecision, play, isRoutinePitch, pitchRead, canSkipObservation, reviewDecision };
 })();
 if (typeof module !== 'undefined') module.exports = DiamondMatch;

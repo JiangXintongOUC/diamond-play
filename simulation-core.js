@@ -27,6 +27,7 @@ var DiamondCore = (() => {
     availableTactics: () => availableTactics,
     baseOccupied: () => baseOccupied,
     battingTeam: () => battingTeam,
+    canBreakNext: () => canBreakNext,
     canScoreRun: () => canScoreRun,
     canSteal: () => canSteal,
     createGame: () => createGame,
@@ -62,6 +63,7 @@ var DiamondCore = (() => {
     resolveThirdBaseContact: () => resolveThirdBaseContact,
     resolveThirdStrikeRace: () => resolveThirdStrikeRace,
     roleActions: () => roleActions,
+    runningProfile: () => runningProfile,
     scheduleContactEvent: () => scheduleContactEvent,
     scheduleMatchEvent: () => scheduleMatchEvent,
     secondBaseDrills: () => secondBaseDrills,
@@ -129,13 +131,16 @@ var DiamondCore = (() => {
     B: ["auto", ...battingPitchActions, ...hitDirections, "first", "contact", "stretch", "flyout", "hold"],
     R1: ["auto", ...leadActions, ...advanceActions],
     R2: ["auto", ...leadActions, ...advanceActions, "hold", "advance", "risk", "contact", "stretch"],
-    R3: ["auto", ...leadActions, "early", "wait"]
+    R3: ["auto", ...leadActions, "breakNext", "early", "wait"]
   };
   function baseOccupied(state, base) {
     return Boolean(state.bases & 1 << base - 1);
   }
   function canSteal(state, base) {
     return base !== 3 && !baseOccupied(state, base === 1 ? 2 : 3);
+  }
+  function canBreakNext(state, base) {
+    return base === 3 || canSteal(state, base);
   }
   function receivingDefender(base, fielder) {
     if (base === 2 && fielder === "2B") return "SS";
@@ -154,7 +159,7 @@ var DiamondCore = (() => {
       if (role !== "coach" && runnerBase(role) !== base) return [];
       const destinationAction = kind === "leadOff" ? "stealBase" : "breakNext";
       const tactics = ["returnBase"];
-      if (canSteal(context, base)) tactics.push(destinationAction);
+      if (kind === "rundown" ? canBreakNext(context, base) : canSteal(context, base)) tactics.push(destinationAction);
       if (kind === "leadOff") tactics.push("drawThrow");
       return tactics;
     }
@@ -752,21 +757,38 @@ var DiamondCore = (() => {
     const events = [{ type: "throw", from: "P", to: holder }];
     return { holder, events };
   }
+  function runningProfile(state, base) {
+    const hand = state.pitcherHands?.[state.half === "bottom" ? "away" : "home"] ?? "R";
+    const facing = base === 2 ? 0 : base === 1 === (hand === "L") ? 1 : -1;
+    const seed = state.eventSeed;
+    const tempo = seed === void 0 ? 0 : ((seed >>> 8) % 11 - 5) / 10;
+    const expanded = state.running?.phase === "rundown" && !state.running.fixedLead;
+    const lead = expanded ? 13 - facing : 3.5 - facing * 0.5;
+    const stealSafe = seed === void 0 && !state.pitcherHands ? ((state.round ?? 1) + state.outs) % 2 === 0 : tempo + (lead - 3.5) / 4 > 0;
+    return { hand, facing, lead, tempo, stealSafe };
+  }
   function resolveRundown(state, runner, tactic) {
     const { base, holder } = runner;
-    if (state.outs >= 3 || !baseOccupied(state, base) || tactic === "breakNext" && !canSteal(state, base)) {
+    if (state.outs >= 3 || !baseOccupied(state, base) || tactic === "breakNext" && !canBreakNext(state, base)) {
       throw new Error("Rundown tactic is unavailable");
     }
     const nextBase = [0, 2, 3, 0][base];
     const destination = tactic === "breakNext" ? nextBase : base;
-    const safe = tactic === "returnBase" || tactic === "throwEarly";
-    const throwTo = tactic === "throwEarly" ? receivingDefender(nextBase) : void 0;
+    const forward = tactic === "breakNext";
+    const { lead, tempo, facing } = runningProfile(state, base);
+    const runTime = (forward ? 27.43 - lead : lead) / 7 + (forward ? 0 : 0.25);
+    const tagTime = forward ? 2.05 + tempo - facing * 0.08 : 2.2 - tempo + facing * 0.08;
+    const safe = tactic === "throwEarly" || tactic !== "closeGap" && runTime <= tagTime;
+    const throwTo = forward || tactic === "throwEarly" ? receivingDefender(nextBase) : void 0;
     const events = [];
     if (throwTo) events.push({ type: "throw", from: holder, to: throwTo });
-    events.push(safe ? { type: "safe", base } : { type: "out", kind: "tag", base: destination, by: holder });
+    events.push(safe ? { type: "safe", base: destination } : { type: "out", kind: "tag", base: destination, by: throwTo ?? holder });
+    let bases = state.bases & ~(1 << base - 1);
+    if (safe && destination) bases |= 1 << destination - 1;
     return {
-      outs: safe ? 0 : 1,
-      bases: safe ? state.bases : state.bases & ~(1 << base - 1),
+      outs: Number(!safe),
+      runs: Number(safe && destination === 0),
+      bases,
       destination,
       safe,
       throwTo,

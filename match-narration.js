@@ -27,13 +27,11 @@ const DiamondMatchNarration = (() => {
       context: '球仍是活球，打者是否增加一个出局取决于接下来的一垒处理。', phase: 'loosePitch'
     };
     if (state.running?.phase === 'readPitch') return { opening, observation: decision.title,
-      context: '投球已计入球数。接下来选择回垒，或趁捕手持球时冒险冲下一垒。', phase: 'catcherReady' };
+      context: decision.choices.stealBase ? '投球已计入球数。可以回垒，也可以冒险抢进。' : '投球已计入球数。跑者准备回垒。', phase: 'catcherReady' };
     if (state.running) {
       const { base, phase } = state.running;
-      const observation = phase === 'lead'
-        ? baseNames[base] + '跑者已经离开原垒。投手仍持球，尚未投球。'
-        : baseNames[base] + '跑者停在两垒之间。' + fieldNames[state.running.holder ?? ['C', '1B', '2B', '3B'][base]]
-          + '持球，准备逼近跑者。';
+      const holder = state.running.holder ?? ['C', '1B', '2B', '3B'][base];
+      const observation = decision.read + (phase === 'lead' ? '投手仍持球。' : fieldNames[holder] + '持球逼近。');
       return { opening, observation, context: decision.description, phase, base };
     }
     if (decision.type === 'pitchDelivery') {
@@ -231,7 +229,7 @@ const DiamondMatchNarration = (() => {
     tryThird: ['待球落地，趁守备捡球时冲三垒。', '进垒是自愿的，守备有机会持球触杀。'],
     returnFirst: ['接杀后把球传向原跑者所在的一垒。', '跑者及时回垒就仍然安全。'],
     returnSecond: ['把球送回内野，限制已经到垒的跑者。', '本球回传按两名跑者都已到垒处理。'],
-    breakNext: ['试图绕过夹杀路线，直接冲下一垒。', '守备员仍持球时冒险前冲，容易被触杀。'],
+    breakNext: ['沿垒线加速，抢在接应球员触杀前到垒。', '守备员仍持球时冒险前冲，容易被触杀。'],
     closeGap: ['让持球者逼近跑者，再把握触杀时机。', '交接过早会让跑者多出折返空间。'],
     throwEarly: ['提前把球送到跑者准备冲向的垒。', '原垒空出来时，跑者可能利用传球时间折返。'],
     holdLead: ['保持当前离垒距离，等投手先动作。', '投球后决定回垒或盗垒，牵制后决定如何应对夹杀。'],
